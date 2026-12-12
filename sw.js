@@ -1,6 +1,8 @@
-const CACHE='finance-pwa-v5-security';
-const FILES=['./','./index.html','./style.css','./app.js','./manifest.webmanifest','./icon-192.png','./icon-512.png'];
-const allowed=new Set(FILES.map(p=>new URL(p,self.registration.scope).href));
-self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(FILES.map(p=>new Request(new URL(p,self.registration.scope),{cache:'reload',redirect:'error'}))))));
-self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('finance-pwa-')&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));
-self.addEventListener('fetch',e=>{if(e.request.method!=='GET'||!allowed.has(e.request.url)){e.respondWith(Response.error());return;}e.respondWith(caches.open(CACHE).then(c=>c.match(e.request)).then(r=>r||fetch(e.request,{redirect:'error'})));});
+const CACHE='finance-pwa-v6-security';
+const scope=new URL(self.registration.scope);
+const files=['index.html','style.css','app.js?v=1.2','manifest.webmanifest','icon-192.png','icon-512.png'];
+const urls=files.map(p=>new URL(p,scope).href);
+const allowed=new Set(urls);
+self.addEventListener('install',e=>e.waitUntil((async()=>{const c=await caches.open(CACHE);await c.addAll(urls.map(url=>new Request(url,{cache:'reload',redirect:'error'})));await self.skipWaiting()})()));
+self.addEventListener('activate',e=>e.waitUntil((async()=>{for(const k of await caches.keys())if(k.startsWith('finance-pwa-')&&k!==CACHE)await caches.delete(k);await self.clients.claim()})()));
+self.addEventListener('fetch',e=>{const r=e.request,u=new URL(r.url);if(r.method!=='GET'||u.origin!==scope.origin){e.respondWith(Response.error());return}const navigation=r.mode==='navigate'&&(u.pathname===scope.pathname||u.pathname===scope.pathname+'index.html');const key=navigation?urls[0]:u.href;if(!allowed.has(key)){e.respondWith(Response.error());return}e.respondWith((async()=>{const c=await caches.open(CACHE);return await c.match(key)||Response.error()})())});
